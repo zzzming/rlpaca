@@ -1,0 +1,17 @@
+[package]
+name         = "rlpaca-py"
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+description  = "Python bindings for rlpaca PDF parser"
+
+[lib]
+name       = "_rlpaca"    # produces _rlpaca.so / _rlpaca.pyd
+crate-type = ["cdylib"]
+
+[dependencies]
+rlpaca-core = { path = "../rlpaca-core" }
+pyo3        = { workspace = true }
+thiserror   = { workspace = true }
+log         = { workspace = true }

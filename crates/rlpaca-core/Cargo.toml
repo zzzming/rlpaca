@@ -1,0 +1,19 @@
+[package]
+name         = "rlpaca-core"
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+description  = "High-performance PDF text extraction — core Rust library"
+
+[dependencies]
+pdfium-render        = { workspace = true }
+rayon                = { workspace = true }
+serde                = { workspace = true }
+serde_json           = { workspace = true }
+thiserror            = { workspace = true }
+unicode-normalization = { workspace = true }
+log                  = { workspace = true }
+
+[dev-dependencies]
+env_logger = "0.11"
