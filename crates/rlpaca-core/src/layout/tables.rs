@@ -162,10 +162,6 @@ fn chars_in_bbox(chars: &[RawChar], x0: f32, y0: f32, x1: f32, y1: f32) -> Strin
 
     if inside.is_empty() { return String::new(); }
 
-    inside.sort_by(|a, b| {
-        a.bbox.y0.partial_cmp(&b.bbox.y0).unwrap()
-            .then(a.bbox.x0.partial_cmp(&b.bbox.x0).unwrap())
-    });
 
     // Re-use the span-building logic: insert spaces for gaps.
     let mut text = String::new();
@@ -267,8 +263,14 @@ fn try_alignment_table(block: &Block) -> Option<Vec<Vec<String>>> {
         for span in &line.spans {
             let col = boundaries.iter().filter(|&&b| span.bbox.x0 > b).count();
             let col = col.min(col_count - 1);
+            // Trim the span text: lines.rs adds trailing spaces as word
+            // separators, which cause double-spaces when two spans from the
+            // same word (split at a missing ligature glyph) land in the
+            // same cell.
+            let trimmed = span.text.trim();
+            if trimmed.is_empty() { continue; }
             if !cells[col].is_empty() { cells[col].push(' '); }
-            cells[col].push_str(&span.text);
+            cells[col].push_str(trimmed);
         }
         cells
     }).collect();

@@ -63,7 +63,14 @@ page layouts). Most important scientific tables have ≥3 columns and are detect
       with `once_cell::Lazy` process-level singleton (low priority — `dlopen` is ref-counted by OS)
 - [x] **Cache Rust Document in PyDocument** — `core_cache: Mutex<Option<Document>>` in `PyDocument`.
       `to_markdown()` 9× faster on repeat calls; `to_json()` reconstruction free after first call.
-- [ ] **CLI** — `rlpaca file.pdf [--format text|json|md] [--pages 1-5]`
+- [x] **CLI** — `rlpaca file.pdf [--format text|json|md] [--pages 1-5]`
+      Binary in `crates/rlpaca-cli`. Auto-discovers pdfium from `CONDA_PREFIX`,
+      `VIRTUAL_ENV`, `~/miniconda3`, `~/anaconda3`, or system library.
+- [x] **Ligature repair via font encoding** — PDFs using non-standard glyph names (e.g. LinLibertineT
+      uses `/f_i`, `/t_t` instead of `/fi`, `/tt`) caused pdfium to return C1 control chars
+      (U+0080–U+009F) for ligatures, creating word-spacing gaps ("Se ing" instead of "Setting").
+      Fix: parse PDF `/Differences` encoding arrays from raw bytes; build per-font char-code→text remap;
+      expand ligature glyphs with proportionally divided bboxes. Validated on arxiv-2004.12832v2.pdf.
 
 ---
 
