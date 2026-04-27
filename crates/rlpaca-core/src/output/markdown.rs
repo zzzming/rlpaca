@@ -7,7 +7,9 @@ fn render_table(block: &Block) -> String {
     };
 
     let col_count = grid.iter().map(|r| r.len()).max().unwrap_or(0);
-    if col_count == 0 { return String::new(); }
+    if col_count == 0 {
+        return String::new();
+    }
 
     let mut out = String::new();
 
@@ -75,9 +77,9 @@ fn block_to_md(block: &Block) -> String {
                 format!("- {t}")
             }
         }
-        BlockType::Caption  => format!("*{}*", text.trim()),
+        BlockType::Caption => format!("*{}*", text.trim()),
         BlockType::PageBand => String::new(), // excluded from output
-        BlockType::Table    => render_table(block),
+        BlockType::Table => render_table(block),
         _ => text.trim().to_string(),
     }
 }

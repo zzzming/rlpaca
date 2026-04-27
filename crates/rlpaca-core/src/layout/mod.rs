@@ -1,8 +1,8 @@
+mod blocks;
 mod chars;
 mod columns;
-mod lines;
-mod blocks;
 mod heading;
+mod lines;
 mod tables;
 
 use crate::types::{Block, BlockType, Page, RawPage};
@@ -10,11 +10,16 @@ use crate::types::{Block, BlockType, Page, RawPage};
 /// Full layout pipeline: raw chars → reading-ordered page.
 pub fn process_page(raw: RawPage) -> Page {
     let page_number = raw.index + 1; // convert to 1-indexed
-    let width       = raw.width;
-    let height      = raw.height;
+    let width = raw.width;
+    let height = raw.height;
 
     if raw.chars.is_empty() {
-        return Page { page_number, width, height, blocks: vec![] };
+        return Page {
+            page_number,
+            width,
+            height,
+            blocks: vec![],
+        };
     }
 
     // 1. Normalise and filter characters.
@@ -30,18 +35,20 @@ pub fn process_page(raw: RawPage) -> Page {
     let table_blocks = tables::detect_line_tables(&raw.path_lines, &cleaned);
 
     // Collect table regions so we can exclude their chars from text layout.
-    let table_bboxes: Vec<crate::types::Bbox> = table_blocks.iter()
-        .map(|b| b.bbox.clone())
-        .collect();
+    let table_bboxes: Vec<crate::types::Bbox> =
+        table_blocks.iter().map(|b| b.bbox.clone()).collect();
 
     // Filter out chars that belong to a table (they are already in table cells).
-    let text_chars: Vec<_> = cleaned.into_iter().filter(|c| {
-        let cx = (c.bbox.x0 + c.bbox.x1) / 2.0;
-        let cy = (c.bbox.y0 + c.bbox.y1) / 2.0;
-        !table_bboxes.iter().any(|tb| {
-            cx >= tb.x0 && cx <= tb.x1 && cy >= tb.y0 && cy <= tb.y1
+    let text_chars: Vec<_> = cleaned
+        .into_iter()
+        .filter(|c| {
+            let cx = (c.bbox.x0 + c.bbox.x1) / 2.0;
+            let cy = (c.bbox.y0 + c.bbox.y1) / 2.0;
+            !table_bboxes
+                .iter()
+                .any(|tb| cx >= tb.x0 && cx <= tb.x1 && cy >= tb.y0 && cy <= tb.y1)
         })
-    }).collect();
+        .collect();
 
     // 3b. Group remaining characters into lines, then blocks.
     let mut raw_blocks = blocks::build(text_chars, &columns, height);
@@ -73,7 +80,12 @@ pub fn process_page(raw: RawPage) -> Page {
         block.reading_order = i;
     }
 
-    Page { page_number, width, height, blocks: raw_blocks }
+    Page {
+        page_number,
+        width,
+        height,
+        blocks: raw_blocks,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -88,7 +100,7 @@ const PAGE_BAND_MIN_PAGES: usize = 3;
 /// Run after all pages are processed. Finds blocks whose text repeats in the
 /// header or footer zone across ≥ PAGE_BAND_MIN_PAGES pages and tags them
 /// as `PageBand` so they are excluded from text/markdown output.
-pub fn detect_page_bands(pages: &mut Vec<Page>) {
+pub fn detect_page_bands(pages: &mut [Page]) {
     use std::collections::{HashMap, HashSet};
 
     if pages.len() < PAGE_BAND_MIN_PAGES {
@@ -162,7 +174,7 @@ fn normalise_band_text(text: &str) -> String {
 // H1 cap
 // ---------------------------------------------------------------------------
 
-fn cap_h1_headings(blocks: &mut Vec<Block>) {
+fn cap_h1_headings(blocks: &mut [Block]) {
     use crate::types::BlockType;
 
     let mut h1_indices: Vec<usize> = blocks
@@ -177,9 +189,7 @@ fn cap_h1_headings(blocks: &mut Vec<Block>) {
     }
 
     // Keep the topmost H1 (smallest y0); demote all others to Paragraph.
-    h1_indices.sort_by(|&a, &b| {
-        blocks[a].bbox.y0.partial_cmp(&blocks[b].bbox.y0).unwrap()
-    });
+    h1_indices.sort_by(|&a, &b| blocks[a].bbox.y0.partial_cmp(&blocks[b].bbox.y0).unwrap());
     for &idx in &h1_indices[1..] {
         blocks[idx].block_type = BlockType::Paragraph;
     }
@@ -187,7 +197,7 @@ fn cap_h1_headings(blocks: &mut Vec<Block>) {
 
 /// General heading cap: keep the topmost `max_count` blocks at `level`;
 /// demote the rest to Paragraph.
-fn cap_headings_at_level(blocks: &mut Vec<Block>, level: u8, max_count: usize) {
+fn cap_headings_at_level(blocks: &mut [Block], level: u8, max_count: usize) {
     use crate::types::BlockType;
 
     let mut indices: Vec<usize> = blocks
@@ -201,9 +211,7 @@ fn cap_headings_at_level(blocks: &mut Vec<Block>, level: u8, max_count: usize) {
         return;
     }
 
-    indices.sort_by(|&a, &b| {
-        blocks[a].bbox.y0.partial_cmp(&blocks[b].bbox.y0).unwrap()
-    });
+    indices.sort_by(|&a, &b| blocks[a].bbox.y0.partial_cmp(&blocks[b].bbox.y0).unwrap());
     for &idx in &indices[max_count..] {
         blocks[idx].block_type = BlockType::Paragraph;
     }
@@ -220,11 +228,7 @@ fn cap_headings_at_level(blocks: &mut Vec<Block>, level: u8, max_count: usize) {
 //   - "Column" blocks are assigned to their dominant column and sorted
 //     by (column_index, y0) so left-column comes before right-column.
 
-fn reading_order_sort(
-    blocks: &mut Vec<Block>,
-    columns: &[columns::ColumnBand],
-    page_width: f32,
-) {
+fn reading_order_sort(blocks: &mut [Block], columns: &[columns::ColumnBand], page_width: f32) {
     // Attach sort keys and sort.
     let col_count = columns.len().max(1);
 
@@ -267,13 +271,13 @@ fn dominant_column(
 
     // Find the column whose centre is nearest to the block's centre x.
     let cx = (block.bbox.x0 + block.bbox.x1) * 0.5;
-    let mut best_idx  = 0;
+    let mut best_idx = 0;
     let mut best_dist = f32::MAX;
     for (i, col) in columns.iter().enumerate() {
         let dist = ((col.x0 + col.x1) * 0.5 - cx).abs();
         if dist < best_dist {
             best_dist = dist;
-            best_idx  = i;
+            best_idx = i;
         }
     }
     best_idx

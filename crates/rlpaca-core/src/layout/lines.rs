@@ -32,8 +32,8 @@ pub fn group_into_lines(mut chars: Vec<RawChar>) -> Vec<Line> {
     });
 
     let mut lines: Vec<Vec<RawChar>> = Vec::new();
-    let mut current: Vec<RawChar>    = Vec::new();
-    let mut line_y_mean: f32         = chars[0].center_y();
+    let mut current: Vec<RawChar> = Vec::new();
+    let mut line_y_mean: f32 = chars[0].center_y();
 
     for ch in chars {
         let cy = ch.center_y();
@@ -58,7 +58,7 @@ pub fn group_into_lines(mut chars: Vec<RawChar>) -> Vec<Line> {
     }
 
     // Convert each run of RawChars into a Line with Spans.
-    lines.into_iter().map(|chs| chars_to_line(chs)).collect()
+    lines.into_iter().map(chars_to_line).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -69,21 +69,25 @@ fn chars_to_line(chars: Vec<RawChar>) -> Line {
     if chars.is_empty() {
         return Line {
             spans: vec![],
-            bbox: Bbox { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
+            bbox: Bbox {
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+            },
         };
     }
 
-    let line_bbox = chars.iter().fold(
-        chars[0].bbox.clone(),
-        |acc, c| acc.union(&c.bbox),
-    );
+    let line_bbox = chars
+        .iter()
+        .fold(chars[0].bbox.clone(), |acc, c| acc.union(&c.bbox));
 
-    let mut spans: Vec<Span>  = Vec::new();
-    let mut span_text  = String::new();
-    let mut span_bbox  = chars[0].bbox.clone();
-    let mut span_fs    = chars[0].font_size;
-    let mut span_bold  = chars[0].is_bold;
-    let mut prev_x1    = chars[0].bbox.x1;
+    let mut spans: Vec<Span> = Vec::new();
+    let mut span_text = String::new();
+    let mut span_bbox = chars[0].bbox.clone();
+    let mut span_fs = chars[0].font_size;
+    let mut span_bold = chars[0].is_bold;
+    let mut prev_x1 = chars[0].bbox.x1;
 
     let flush = |spans: &mut Vec<Span>, text: &mut String, bbox: &Bbox, fs: f32, bold: bool| {
         if !text.is_empty() {
@@ -98,36 +102,41 @@ fn chars_to_line(chars: Vec<RawChar>) -> Line {
     };
 
     for ch in chars {
-        let gap       = ch.bbox.x0 - prev_x1;
-        let fs        = ch.font_size;
-        let em        = fs.max(span_fs).max(1.0);
+        let gap = ch.bbox.x0 - prev_x1;
+        let fs = ch.font_size;
+        let em = fs.max(span_fs).max(1.0);
         let split_gap = em * WORD_SPLIT_FACTOR;
         let space_gap = em * WORD_SPACE_FACTOR;
 
-        let font_changed = (span_fs > 0.0 && fs > 0.0
-            && (span_fs - fs).abs() > span_fs * 0.15)
-            || ch.is_bold != span_bold;  // bold transition always splits
+        let font_changed = (span_fs > 0.0 && fs > 0.0 && (span_fs - fs).abs() > span_fs * 0.15)
+            || ch.is_bold != span_bold; // bold transition always splits
 
         if (gap > split_gap || font_changed) && !span_text.is_empty() {
-            if gap > space_gap { span_text.push(' '); }
+            if gap > space_gap {
+                span_text.push(' ');
+            }
             flush(&mut spans, &mut span_text, &span_bbox, span_fs, span_bold);
             span_bbox = ch.bbox.clone();
-            span_fs   = ch.font_size;
-            span_bold = ch.is_bold;
+            span_fs = ch.font_size;
         } else if gap > space_gap && !span_text.is_empty() {
             span_text.push(' ');
         }
 
         span_text.push(ch.ch);
         span_bbox = span_bbox.union(&ch.bbox);
-        if ch.font_size > 0.0 { span_fs = ch.font_size; }
+        if ch.font_size > 0.0 {
+            span_fs = ch.font_size;
+        }
         span_bold = ch.is_bold;
-        prev_x1   = ch.bbox.x1;
+        prev_x1 = ch.bbox.x1;
     }
 
     flush(&mut spans, &mut span_text, &span_bbox, span_fs, span_bold);
 
-    Line { spans, bbox: line_bbox }
+    Line {
+        spans,
+        bbox: line_bbox,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -137,7 +146,9 @@ fn chars_to_line(chars: Vec<RawChar>) -> Line {
 /// Statistical mode of font sizes (weighted by character count), used to
 /// determine the body text size so that headings can be detected by ratio.
 fn dominant_font_size(chars: &[RawChar]) -> f32 {
-    if chars.is_empty() { return 12.0; }
+    if chars.is_empty() {
+        return 12.0;
+    }
 
     // Bin font sizes into 0.5-pt buckets and find the most common bucket.
     let mut buckets: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
@@ -148,8 +159,14 @@ fn dominant_font_size(chars: &[RawChar]) -> f32 {
         }
     }
 
-    if buckets.is_empty() { return 12.0; }
+    if buckets.is_empty() {
+        return 12.0;
+    }
 
-    let mode_key = buckets.into_iter().max_by_key(|(_, v)| *v).map(|(k, _)| k).unwrap_or(24);
+    let mode_key = buckets
+        .into_iter()
+        .max_by_key(|(_, v)| *v)
+        .map(|(k, _)| k)
+        .unwrap_or(24);
     mode_key as f32 / 2.0
 }

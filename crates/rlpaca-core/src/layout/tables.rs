@@ -10,7 +10,7 @@
 ///   For blocks that contain ≥4 lines, check whether word-start x-positions
 ///   cluster into ≥2 stable columns across those lines.  If so, the block is
 ///   re-classified as a Table and its lines become rows.
-use crate::types::{Block, BlockType, Bbox, RawChar, RawLine};
+use crate::types::{Bbox, Block, BlockType, RawChar, RawLine};
 
 // ---------------------------------------------------------------------------
 // Tuning constants
@@ -55,12 +55,14 @@ const GAP_LINE_FRACTION: f32 = 0.55;
 /// that fall inside these regions.
 pub fn detect_line_tables(path_lines: &[RawLine], chars: &[RawChar]) -> Vec<Block> {
     let h: Vec<f32> = cluster(
-        path_lines.iter()
+        path_lines
+            .iter()
             .filter(|l| l.is_horizontal() && l.length() >= MIN_LEN)
             .map(|l| l.y0),
     );
     let v: Vec<f32> = cluster(
-        path_lines.iter()
+        path_lines
+            .iter()
             .filter(|l| l.is_vertical() && l.length() >= MIN_LEN)
             .map(|l| l.x0),
     );
@@ -72,14 +74,18 @@ pub fn detect_line_tables(path_lines: &[RawLine], chars: &[RawChar]) -> Vec<Bloc
     // Support multiple independent grids by grouping lines spatially.
     // For now, if all lines span roughly the same area, treat as one table.
     // TODO: split disconnected line clusters into separate tables.
-    build_table_block(&h, &v, chars).map(|b| vec![b]).unwrap_or_default()
+    build_table_block(&h, &v, chars)
+        .map(|b| vec![b])
+        .unwrap_or_default()
 }
 
 /// Cluster a set of scalar positions: values within SNAP of each other become
 /// one representative value (their median).
 fn cluster(values: impl Iterator<Item = f32>) -> Vec<f32> {
     let mut sorted: Vec<f32> = values.collect();
-    if sorted.is_empty() { return vec![]; }
+    if sorted.is_empty() {
+        return vec![];
+    }
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
 
     let mut groups: Vec<Vec<f32>> = Vec::new();
@@ -93,13 +99,18 @@ fn cluster(values: impl Iterator<Item = f32>) -> Vec<f32> {
             cur.push(v);
         }
     }
-    if !cur.is_empty() { groups.push(cur); }
+    if !cur.is_empty() {
+        groups.push(cur);
+    }
 
-    groups.iter().map(|g| {
-        let mut s = g.clone();
-        s.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        s[s.len() / 2]
-    }).collect()
+    groups
+        .iter()
+        .map(|g| {
+            let mut s = g.clone();
+            s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            s[s.len() / 2]
+        })
+        .collect()
 }
 
 fn build_table_block(h_lines: &[f32], v_lines: &[f32], chars: &[RawChar]) -> Option<Block> {
@@ -117,16 +128,18 @@ fn build_table_block(h_lines: &[f32], v_lines: &[f32], chars: &[RawChar]) -> Opt
     let mut populated = 0usize;
 
     for r in 0..rows {
-        let cy0 = h_lines[r]     + CELL_PAD;
+        let cy0 = h_lines[r] + CELL_PAD;
         let cy1 = h_lines[r + 1] - CELL_PAD;
         let mut row_cells = Vec::with_capacity(cols);
 
         for c in 0..cols {
-            let cx0 = v_lines[c]     + CELL_PAD;
+            let cx0 = v_lines[c] + CELL_PAD;
             let cx1 = v_lines[c + 1] - CELL_PAD;
 
             let cell_text = chars_in_bbox(chars, cx0, cy0, cx1, cy1);
-            if !cell_text.trim().is_empty() { populated += 1; }
+            if !cell_text.trim().is_empty() {
+                populated += 1;
+            }
             row_cells.push(cell_text);
         }
         grid.push(row_cells);
@@ -137,13 +150,14 @@ fn build_table_block(h_lines: &[f32], v_lines: &[f32], chars: &[RawChar]) -> Opt
     }
 
     // Plain-text fallback for `block.text`.
-    let text = grid.iter()
+    let text = grid
+        .iter()
         .map(|row| row.join("\t"))
         .collect::<Vec<_>>()
         .join("\n");
 
     Some(Block {
-        block_type:   BlockType::Table,
+        block_type: BlockType::Table,
         reading_order: 0,
         text,
         bbox: table_bbox,
@@ -154,14 +168,18 @@ fn build_table_block(h_lines: &[f32], v_lines: &[f32], chars: &[RawChar]) -> Opt
 
 /// Collect and sort chars whose centre falls within the given bbox.
 fn chars_in_bbox(chars: &[RawChar], x0: f32, y0: f32, x1: f32, y1: f32) -> String {
-    let mut inside: Vec<&RawChar> = chars.iter().filter(|c| {
-        let cx = (c.bbox.x0 + c.bbox.x1) / 2.0;
-        let cy = (c.bbox.y0 + c.bbox.y1) / 2.0;
-        cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1
-    }).collect();
+    let inside: Vec<&RawChar> = chars
+        .iter()
+        .filter(|c| {
+            let cx = (c.bbox.x0 + c.bbox.x1) / 2.0;
+            let cy = (c.bbox.y0 + c.bbox.y1) / 2.0;
+            cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1
+        })
+        .collect();
 
-    if inside.is_empty() { return String::new(); }
-
+    if inside.is_empty() {
+        return String::new();
+    }
 
     // Re-use the span-building logic: insert spaces for gaps.
     let mut text = String::new();
@@ -169,8 +187,10 @@ fn chars_in_bbox(chars: &[RawChar], x0: f32, y0: f32, x1: f32, y1: f32) -> Strin
 
     for c in inside {
         let gap = c.bbox.x0 - prev_x1;
-        let em  = c.font_size.max(1.0);
-        if gap > em * 0.15 { text.push(' '); }
+        let em = c.font_size.max(1.0);
+        if gap > em * 0.15 {
+            text.push(' ');
+        }
         text.push(c.ch);
         prev_x1 = c.bbox.x1;
     }
@@ -184,7 +204,7 @@ fn chars_in_bbox(chars: &[RawChar], x0: f32, y0: f32, x1: f32, y1: f32) -> Strin
 
 /// Scan existing blocks for alignment-based tables (borderless tables).
 /// Mutates blocks in place: qualifying blocks become Table blocks.
-pub fn detect_alignment_tables(blocks: &mut Vec<Block>) {
+pub fn detect_alignment_tables(blocks: &mut [Block]) {
     for block in blocks.iter_mut() {
         // Skip blocks already classified as something specific.
         if block.block_type != BlockType::Paragraph {
@@ -194,12 +214,13 @@ pub fn detect_alignment_tables(blocks: &mut Vec<Block>) {
             continue;
         }
         if let Some(grid) = try_alignment_table(block) {
-            let text = grid.iter()
+            let text = grid
+                .iter()
                 .map(|row| row.join("\t"))
                 .collect::<Vec<_>>()
                 .join("\n");
             block.block_type = BlockType::Table;
-            block.text  = text;
+            block.text = text;
             block.table = Some(grid);
         }
     }
@@ -221,26 +242,30 @@ fn try_alignment_table(block: &Block) -> Option<Vec<Vec<String>>> {
 
     // For each line, collect gap-start x-positions for significant whitespace.
     // Skip lines with fewer than 2 spans (no internal gaps possible).
-    let line_gaps: Vec<Vec<f32>> = block.lines.iter().map(|line| {
-        if line.spans.len() < 2 {
-            return vec![];
-        }
-        let mut sorted: Vec<_> = line.spans.iter().collect();
-        sorted.sort_by(|a, b| a.bbox.x0.partial_cmp(&b.bbox.x0).unwrap());
-
-        let mut gaps = Vec::new();
-        for pair in sorted.windows(2) {
-            let left  = &pair[0];
-            let right = &pair[1];
-            let gap   = right.bbox.x0 - left.bbox.x1;
-            let em    = left.font_size.max(1.0);
-            if gap > GAP_MIN_EM * em {
-                // Record the right-edge of the left span as the gap start.
-                gaps.push(left.bbox.x1);
+    let line_gaps: Vec<Vec<f32>> = block
+        .lines
+        .iter()
+        .map(|line| {
+            if line.spans.len() < 2 {
+                return vec![];
             }
-        }
-        gaps
-    }).collect();
+            let mut sorted: Vec<_> = line.spans.iter().collect();
+            sorted.sort_by(|a, b| a.bbox.x0.partial_cmp(&b.bbox.x0).unwrap());
+
+            let mut gaps = Vec::new();
+            for pair in sorted.windows(2) {
+                let left = &pair[0];
+                let right = &pair[1];
+                let gap = right.bbox.x0 - left.bbox.x1;
+                let em = left.font_size.max(1.0);
+                if gap > GAP_MIN_EM * em {
+                    // Record the right-edge of the left span as the gap start.
+                    gaps.push(left.bbox.x1);
+                }
+            }
+            gaps
+        })
+        .collect();
 
     // Require at least some lines to have gaps at all.
     let lines_with_gaps = line_gaps.iter().filter(|g| !g.is_empty()).count();
@@ -258,25 +283,34 @@ fn try_alignment_table(block: &Block) -> Option<Vec<Vec<String>>> {
 
     // Build grid: assign spans to columns by comparing x0 against boundaries.
     let col_count = boundaries.len() + 1;
-    let grid: Vec<Vec<String>> = block.lines.iter().map(|line| {
-        let mut cells: Vec<String> = vec![String::new(); col_count];
-        for span in &line.spans {
-            let col = boundaries.iter().filter(|&&b| span.bbox.x0 > b).count();
-            let col = col.min(col_count - 1);
-            // Trim the span text: lines.rs adds trailing spaces as word
-            // separators, which cause double-spaces when two spans from the
-            // same word (split at a missing ligature glyph) land in the
-            // same cell.
-            let trimmed = span.text.trim();
-            if trimmed.is_empty() { continue; }
-            if !cells[col].is_empty() { cells[col].push(' '); }
-            cells[col].push_str(trimmed);
-        }
-        cells
-    }).collect();
+    let grid: Vec<Vec<String>> = block
+        .lines
+        .iter()
+        .map(|line| {
+            let mut cells: Vec<String> = vec![String::new(); col_count];
+            for span in &line.spans {
+                let col = boundaries.iter().filter(|&&b| span.bbox.x0 > b).count();
+                let col = col.min(col_count - 1);
+                // Trim the span text: lines.rs adds trailing spaces as word
+                // separators, which cause double-spaces when two spans from the
+                // same word (split at a missing ligature glyph) land in the
+                // same cell.
+                let trimmed = span.text.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                if !cells[col].is_empty() {
+                    cells[col].push(' ');
+                }
+                cells[col].push_str(trimmed);
+            }
+            cells
+        })
+        .collect();
 
     // Reject if fewer than 2 rows have content in ≥ 2 columns.
-    let multi_col_rows = grid.iter()
+    let multi_col_rows = grid
+        .iter()
         .filter(|row| row.iter().filter(|c| !c.trim().is_empty()).count() >= 2)
         .count();
     if multi_col_rows < 2 {
@@ -306,11 +340,16 @@ fn stable_gap_positions(line_gaps: &[Vec<f32>], total_lines: usize) -> Option<Ve
         }
     }
 
-    let mut stable: Vec<f32> = counts.into_iter()
+    let mut stable: Vec<f32> = counts
+        .into_iter()
         .filter(|(_, n)| *n >= min_count)
         .map(|(k, _)| k as f32 * COL_SNAP)
         .collect();
 
     stable.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    if stable.len() >= GAP_MIN_COUNT { Some(stable) } else { None }
+    if stable.len() >= GAP_MIN_COUNT {
+        Some(stable)
+    } else {
+        None
+    }
 }

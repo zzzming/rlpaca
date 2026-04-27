@@ -104,7 +104,11 @@ pub fn body_font_size(blocks: &[Block]) -> f32 {
         return 12.0;
     }
 
-    let mode_key = buckets.into_iter().max_by_key(|(_, v)| *v).map(|(k, _)| k).unwrap_or(24);
+    let mode_key = buckets
+        .into_iter()
+        .max_by_key(|(_, v)| *v)
+        .map(|(k, _)| k)
+        .unwrap_or(24);
     mode_key as f32 / 2.0
 }
 
@@ -121,16 +125,21 @@ fn looks_like_caption(block: &Block) -> bool {
 
     // Common caption lead words (case-insensitive prefix match).
     let prefixes: &[&str] = &[
-        "figure", "fig.",
-        "table", "tab.",
-        "equation", "eq.",
+        "figure",
+        "fig.",
+        "table",
+        "tab.",
+        "equation",
+        "eq.",
         "algorithm",
         "listing",
         "plate",
         "scheme",
         "chart",
-        "supplementary figure", "supplementary table",
-        "extended data figure", "extended data table",
+        "supplementary figure",
+        "supplementary table",
+        "extended data figure",
+        "extended data table",
     ];
 
     for prefix in prefixes {
@@ -140,7 +149,10 @@ fn looks_like_caption(block: &Block) -> bool {
             // "Table of Contents" (next non-space char is lowercase 'o').
             let rest = &text[prefix.len()..].trim_start();
             let first = rest.chars().next();
-            if first.map(|c| c.is_ascii_digit() || c.is_ascii_uppercase()).unwrap_or(false) {
+            if first
+                .map(|c| c.is_ascii_digit() || c.is_ascii_uppercase())
+                .unwrap_or(false)
+            {
                 return true;
             }
         }
@@ -171,11 +183,15 @@ fn numbered_section_heading(block: &Block) -> Option<BlockType> {
 
     // Parse the numbering prefix: (digit+ | uppercase)(\.digit+)*.
     let mut depth = 1usize;
-    let mut pos   = 0usize;
+    let mut pos = 0usize;
 
     // First segment: one or more digits or a single uppercase letter.
     if first.is_ascii_digit() {
-        while chars.peek().map(|(_, c)| c.is_ascii_digit()).unwrap_or(false) {
+        while chars
+            .peek()
+            .map(|(_, c)| c.is_ascii_digit())
+            .unwrap_or(false)
+        {
             pos = chars.next().map(|(i, _)| i + 1).unwrap_or(pos);
         }
     } else {
@@ -193,7 +209,11 @@ fn numbered_section_heading(block: &Block) -> Option<BlockType> {
                 // Consume '.'
                 pos = chars.next().map(|(i, _)| i + 1).unwrap_or(pos);
                 // Consume digits.
-                while chars.peek().map(|(_, c)| c.is_ascii_digit()).unwrap_or(false) {
+                while chars
+                    .peek()
+                    .map(|(_, c)| c.is_ascii_digit())
+                    .unwrap_or(false)
+                {
                     pos = chars.next().map(|(i, _)| i + 1).unwrap_or(pos);
                 }
             }
@@ -202,11 +222,19 @@ fn numbered_section_heading(block: &Block) -> Option<BlockType> {
     }
 
     // Must be followed by whitespace.
-    if !chars.peek().map(|(_, c)| c.is_whitespace()).unwrap_or(false) {
+    if !chars
+        .peek()
+        .map(|(_, c)| c.is_whitespace())
+        .unwrap_or(false)
+    {
         return None;
     }
     // Consume whitespace.
-    while chars.peek().map(|(_, c)| c.is_whitespace()).unwrap_or(false) {
+    while chars
+        .peek()
+        .map(|(_, c)| c.is_whitespace())
+        .unwrap_or(false)
+    {
         pos = chars.next().map(|(i, _)| i + 1).unwrap_or(pos);
     }
 
@@ -243,8 +271,14 @@ fn dominant_block_fs(block: &Block) -> f32 {
             }
         }
     }
-    if buckets.is_empty() { return 0.0; }
-    let mode_key = buckets.into_iter().max_by_key(|(_, v)| *v).map(|(k, _)| k).unwrap_or(0);
+    if buckets.is_empty() {
+        return 0.0;
+    }
+    let mode_key = buckets
+        .into_iter()
+        .max_by_key(|(_, v)| *v)
+        .map(|(k, _)| k)
+        .unwrap_or(0);
     mode_key as f32
 }
 
@@ -256,7 +290,9 @@ fn block_is_bold(block: &Block) -> bool {
         for span in &line.spans {
             let n = span.text.chars().filter(|c| !c.is_whitespace()).count();
             total += n;
-            if span.is_bold { bold += n; }
+            if span.is_bold {
+                bold += n;
+            }
         }
     }
     total > 0 && bold * 2 > total
@@ -303,7 +339,9 @@ fn looks_like_allcaps_heading(block: &Block) -> bool {
 
 fn looks_like_list_item(block: &Block) -> bool {
     // Only single-line blocks can reliably be classified as list items here.
-    if block.lines.len() != 1 { return false; }
+    if block.lines.len() != 1 {
+        return false;
+    }
 
     let trimmed = block.text.trim_start();
 
@@ -323,13 +361,13 @@ fn looks_like_list_item(block: &Block) -> bool {
     // is a section number, not a list item; let numbered_section_heading handle it.
     let chars: Vec<char> = trimmed.chars().take(4).collect();
     if chars.len() >= 2 {
-        let first  = chars[0];
+        let first = chars[0];
         let second = chars[1];
-        let third  = chars.get(2).copied();
+        let third = chars.get(2).copied();
         if first.is_ascii_alphanumeric() && (second == '.' || second == ')') {
             // Skip if it looks like a section number: digit '.' digit.
-            let is_section_number = second == '.'
-                && third.map(|c| c.is_ascii_digit()).unwrap_or(false);
+            let is_section_number =
+                second == '.' && third.map(|c| c.is_ascii_digit()).unwrap_or(false);
             if !is_section_number {
                 return true;
             }

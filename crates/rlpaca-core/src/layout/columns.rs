@@ -6,7 +6,6 @@
 ///   3. Find "valleys" — contiguous runs of near-zero density wider than
 ///      `MIN_GAP_PTS` — those are inter-column gutters.
 ///   4. Return the resulting column bands sorted left to right.
-
 use crate::types::RawChar;
 
 /// A horizontal band on the page that constitutes one column.
@@ -25,7 +24,10 @@ const VALLEY_THRESHOLD: f32 = 0.05;
 
 pub fn detect(chars: &[RawChar], page_width: f32) -> Vec<ColumnBand> {
     if chars.is_empty() || page_width <= 0.0 {
-        return vec![ColumnBand { x0: 0.0, x1: page_width }];
+        return vec![ColumnBand {
+            x0: 0.0,
+            x1: page_width,
+        }];
     }
 
     let buckets = page_width.ceil() as usize + 1;
@@ -33,10 +35,10 @@ pub fn detect(chars: &[RawChar], page_width: f32) -> Vec<ColumnBand> {
 
     // Count how many character bounding boxes cover each 1-pt bucket.
     for c in chars {
-        let left  = c.bbox.x0.max(0.0) as usize;
+        let left = c.bbox.x0.max(0.0) as usize;
         let right = (c.bbox.x1.ceil() as usize).min(buckets - 1);
-        for b in left..=right {
-            hist[b] += 1;
+        for slot in &mut hist[left..=right] {
+            *slot += 1;
         }
     }
 
@@ -44,7 +46,11 @@ pub fn detect(chars: &[RawChar], page_width: f32) -> Vec<ColumnBand> {
     let smoothed: Vec<f32> = (0..buckets)
         .map(|i| {
             let l = if i > 0 { hist[i - 1] } else { hist[i] };
-            let r = if i + 1 < buckets { hist[i + 1] } else { hist[i] };
+            let r = if i + 1 < buckets {
+                hist[i + 1]
+            } else {
+                hist[i]
+            };
             (l + hist[i] + r) as f32 / 3.0
         })
         .collect();
@@ -59,7 +65,7 @@ pub fn detect(chars: &[RawChar], page_width: f32) -> Vec<ColumnBand> {
 
     for (i, &density) in smoothed.iter().enumerate() {
         match (density <= threshold, gap_start) {
-            (true, None)     => gap_start = Some(i),
+            (true, None) => gap_start = Some(i),
             (false, Some(s)) => {
                 let width = (i - s) as f32;
                 if width >= MIN_GAP_PTS {
@@ -80,7 +86,10 @@ pub fn detect(chars: &[RawChar], page_width: f32) -> Vec<ColumnBand> {
 
     if gutters.is_empty() {
         // Single-column document.
-        return vec![ColumnBand { x0: 0.0, x1: page_width }];
+        return vec![ColumnBand {
+            x0: 0.0,
+            x1: page_width,
+        }];
     }
 
     // Build column bands from the inverse of the gutter intervals.
@@ -89,16 +98,25 @@ pub fn detect(chars: &[RawChar], page_width: f32) -> Vec<ColumnBand> {
 
     for (g0, g1) in &gutters {
         if *g0 > cursor {
-            bands.push(ColumnBand { x0: cursor, x1: *g0 });
+            bands.push(ColumnBand {
+                x0: cursor,
+                x1: *g0,
+            });
         }
         cursor = *g1;
     }
     if cursor < page_width {
-        bands.push(ColumnBand { x0: cursor, x1: page_width });
+        bands.push(ColumnBand {
+            x0: cursor,
+            x1: page_width,
+        });
     }
 
     if bands.is_empty() {
-        bands.push(ColumnBand { x0: 0.0, x1: page_width });
+        bands.push(ColumnBand {
+            x0: 0.0,
+            x1: page_width,
+        });
     }
 
     // Sanity check: a column band must contain at least 3 % of all characters.
@@ -107,16 +125,22 @@ pub fn detect(chars: &[RawChar], page_width: f32) -> Vec<ColumnBand> {
     let min_chars = (chars.len() as f32 * 0.03) as usize;
     if min_chars > 0 {
         bands.retain(|band| {
-            let count = chars.iter().filter(|c| {
-                let cx = (c.bbox.x0 + c.bbox.x1) * 0.5;
-                cx >= band.x0 && cx < band.x1
-            }).count();
+            let count = chars
+                .iter()
+                .filter(|c| {
+                    let cx = (c.bbox.x0 + c.bbox.x1) * 0.5;
+                    cx >= band.x0 && cx < band.x1
+                })
+                .count();
             count >= min_chars
         });
     }
 
     if bands.is_empty() {
-        bands.push(ColumnBand { x0: 0.0, x1: page_width });
+        bands.push(ColumnBand {
+            x0: 0.0,
+            x1: page_width,
+        });
     }
 
     bands

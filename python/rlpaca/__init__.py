@@ -81,6 +81,12 @@ from rlpaca._rlpaca import (  # noqa: E402
     __version__,
 )
 
+from rlpaca.docling_compat import (  # noqa: E402
+    DocumentConverter,
+    ConversionResult,
+    ConversionStatus,
+)
+
 __all__ = [
     "BoundingBox",
     "Document",
@@ -91,4 +97,8 @@ __all__ = [
     "parse_pdf",
     "parse_pdf_bytes",
     "__version__",
+    # docling-compatible API
+    "DocumentConverter",
+    "ConversionResult",
+    "ConversionStatus",
 ]

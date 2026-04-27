@@ -30,7 +30,9 @@ impl PdfiumBackend {
         if let Ok(path) = std::env::var("PDFIUM_DYNAMIC_LIB_PATH") {
             if let Ok(binding) = Pdfium::bind_to_library(Path::new(&path)) {
                 log::debug!("pdfium loaded from PDFIUM_DYNAMIC_LIB_PATH={path}");
-                return Ok(Self { pdfium: Pdfium::new(binding) });
+                return Ok(Self {
+                    pdfium: Pdfium::new(binding),
+                });
             }
         }
 
@@ -39,7 +41,9 @@ impl PdfiumBackend {
         for candidate in pypdfium2_candidates() {
             if let Ok(binding) = Pdfium::bind_to_library(&candidate) {
                 log::debug!("pdfium loaded from {}", candidate.display());
-                return Ok(Self { pdfium: Pdfium::new(binding) });
+                return Ok(Self {
+                    pdfium: Pdfium::new(binding),
+                });
             }
         }
 
@@ -47,7 +51,9 @@ impl PdfiumBackend {
         match Pdfium::bind_to_system_library() {
             Ok(binding) => {
                 log::debug!("pdfium loaded from system library");
-                Ok(Self { pdfium: Pdfium::new(binding) })
+                Ok(Self {
+                    pdfium: Pdfium::new(binding),
+                })
             }
             Err(e) => Err(RlpacaError::PdfiumNotFound(e.to_string())),
         }
@@ -57,14 +63,9 @@ impl PdfiumBackend {
     // Public parse entry points
     // ------------------------------------------------------------------
 
-    pub fn parse_file(
-        &self,
-        path: &Path,
-        password: Option<&str>,
-    ) -> Result<Document, RlpacaError> {
+    pub fn parse_file(&self, path: &Path, password: Option<&str>) -> Result<Document, RlpacaError> {
         // Read bytes once; used for both pdfium loading and encoding analysis.
-        let data = std::fs::read(path)
-            .map_err(|e| RlpacaError::OpenError(e.to_string()))?;
+        let data = std::fs::read(path).map_err(|e| RlpacaError::OpenError(e.to_string()))?;
         self.parse_bytes(&data, password)
     }
 
@@ -85,15 +86,19 @@ impl PdfiumBackend {
     // Internal helpers
     // ------------------------------------------------------------------
 
-    fn extract_document(&self, doc: &PdfDocument<'_>, remap: &CharRemap) -> Result<Document, RlpacaError> {
+    fn extract_document(
+        &self,
+        doc: &PdfDocument<'_>,
+        remap: &CharRemap,
+    ) -> Result<Document, RlpacaError> {
         let page_count = doc.pages().len() as usize;
 
         // --- Metadata -------------------------------------------------------
         let info = doc.metadata();
-        let title   = meta_tag(&info, PdfDocumentMetadataTagType::Title);
-        let author  = meta_tag(&info, PdfDocumentMetadataTagType::Author);
-        let subject = meta_tag(&info, PdfDocumentMetadataTagType::Subject);
-        let creator = meta_tag(&info, PdfDocumentMetadataTagType::Creator);
+        let title = meta_tag(info, PdfDocumentMetadataTagType::Title);
+        let author = meta_tag(info, PdfDocumentMetadataTagType::Author);
+        let subject = meta_tag(info, PdfDocumentMetadataTagType::Subject);
+        let creator = meta_tag(info, PdfDocumentMetadataTagType::Creator);
 
         // --- Page extraction ------------------------------------------------
         // pdfium access is serialised (one global mutex under the `sync` feature).
@@ -105,7 +110,10 @@ impl PdfiumBackend {
             let page = doc
                 .pages()
                 .get(i as u16)
-                .map_err(|e| RlpacaError::PageError { page: i, reason: e.to_string() })?;
+                .map_err(|e| RlpacaError::PageError {
+                    page: i,
+                    reason: e.to_string(),
+                })?;
 
             raw_pages.push(Self::extract_raw_page(&page, i, remap)?);
         }
@@ -115,22 +123,34 @@ impl PdfiumBackend {
 
         let mut pages: Vec<crate::types::Page> = raw_pages
             .into_par_iter()
-            .map(|raw| crate::layout::process_page(raw))
+            .map(crate::layout::process_page)
             .collect();
 
         // Cross-page post-processing: detect repeating headers/footers.
         crate::layout::detect_page_bands(&mut pages);
 
-        Ok(Document { page_count, pages, title, author, subject, creator })
+        Ok(Document {
+            page_count,
+            pages,
+            title,
+            author,
+            subject,
+            creator,
+        })
     }
 
-    fn extract_raw_page(page: &PdfPage<'_>, index: usize, remap: &CharRemap) -> Result<RawPage, RlpacaError> {
-        let page_width  = page.width().value;
+    fn extract_raw_page(
+        page: &PdfPage<'_>,
+        index: usize,
+        remap: &CharRemap,
+    ) -> Result<RawPage, RlpacaError> {
+        let page_width = page.width().value;
         let page_height = page.height().value;
 
-        let text = page
-            .text()
-            .map_err(|e| RlpacaError::TextError { page: index, reason: e.to_string() })?;
+        let text = page.text().map_err(|e| RlpacaError::TextError {
+            page: index,
+            reason: e.to_string(),
+        })?;
 
         let chars = text
             .chars()
@@ -173,14 +193,14 @@ fn extract_path_lines(page: &PdfPage<'_>, page_height: f32) -> Vec<RawLine> {
 
         // Use the object's bounding quad to determine geometry.
         let quad = match obj.bounds() {
-            Ok(q)  => q,
+            Ok(q) => q,
             Err(_) => continue,
         };
 
         // Convert from PDF bottom-left origin to screen top-left origin.
         let x0 = quad.left().value;
         let x1 = quad.right().value;
-        let y0 = page_height - quad.top().value;    // screen top
+        let y0 = page_height - quad.top().value; // screen top
         let y1 = page_height - quad.bottom().value; // screen bottom
 
         let w = x1 - x0;
@@ -193,12 +213,22 @@ fn extract_path_lines(page: &PdfPage<'_>, page_height: f32) -> Vec<RawLine> {
         // Horizontal line: much wider than tall.
         if w >= MIN_BORDER_LEN && h <= MAX_LINE_THICKNESS {
             let cy = (y0 + y1) / 2.0;
-            lines.push(RawLine { x0, y0: cy, x1, y1: cy });
+            lines.push(RawLine {
+                x0,
+                y0: cy,
+                x1,
+                y1: cy,
+            });
 
         // Vertical line: much taller than wide.
         } else if h >= MIN_BORDER_LEN && w <= MAX_LINE_THICKNESS {
             let cx = (x0 + x1) / 2.0;
-            lines.push(RawLine { x0: cx, y0, x1: cx, y1 });
+            lines.push(RawLine {
+                x0: cx,
+                y0,
+                x1: cx,
+                y1,
+            });
         }
     }
 
@@ -287,16 +317,25 @@ fn extract_chars(ch: &PdfPageTextChar<'_>, page_height: f32, remap: &CharRemap) 
     let width = bbox.x1 - bbox.x0;
     let char_width = if n > 1 { width / n as f32 } else { width };
 
-    chars_to_emit.into_iter().enumerate().map(|(i, c)| {
-        let cx0 = bbox.x0 + i as f32 * char_width;
-        let cx1 = cx0 + char_width;
-        RawChar {
-            ch: c,
-            bbox: Bbox { x0: cx0, y0: bbox.y0, x1: cx1, y1: bbox.y1 },
-            font_size,
-            is_bold,
-        }
-    }).collect()
+    chars_to_emit
+        .into_iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let cx0 = bbox.x0 + i as f32 * char_width;
+            let cx1 = cx0 + char_width;
+            RawChar {
+                ch: c,
+                bbox: Bbox {
+                    x0: cx0,
+                    y0: bbox.y0,
+                    x1: cx1,
+                    y1: bbox.y1,
+                },
+                font_size,
+                is_bold,
+            }
+        })
+        .collect()
 }
 
 // --------------------------------------------------------------------------
@@ -321,14 +360,20 @@ fn build_char_remap(pdf_bytes: &[u8]) -> CharRemap {
     if enc_diffs.is_empty() {
         return HashMap::new();
     }
-    log::debug!("build_char_remap: found {} encoding objects", enc_diffs.len());
+    log::debug!(
+        "build_char_remap: found {} encoding objects",
+        enc_diffs.len()
+    );
 
     // Step 2 — find font objects that reference those encoding objects.
     //   font_encs: font_base_name → Vec<enc_obj_id>
     //   A font may appear multiple times (different subset prefixes, different pages),
     //   each potentially with a different encoding object.  Collect all and merge.
     let font_encs = parse_font_encoding_refs(pdf_bytes);
-    log::debug!("build_char_remap: found {} font-encoding refs", font_encs.len());
+    log::debug!(
+        "build_char_remap: found {} font-encoding refs",
+        font_encs.len()
+    );
 
     // Step 3 — combine: for each font, resolve glyph names → unicode strings
     //   across ALL its encoding objects (merged into one map).
@@ -347,7 +392,11 @@ fn build_char_remap(pdf_bytes: &[u8]) -> CharRemap {
             }
         }
         if !map.is_empty() {
-            log::debug!("build_char_remap: font {:?} → {} C1 remaps", font_name, map.len());
+            log::debug!(
+                "build_char_remap: font {:?} → {} C1 remaps",
+                font_name,
+                map.len()
+            );
             result.insert(font_name, map);
         }
     }
@@ -458,14 +507,14 @@ fn parse_differences_array(bytes: &[u8]) -> Vec<(u8, String)> {
 fn glyph_name_to_string(name: &str) -> Option<String> {
     // Standard ligature names (Adobe Glyph List).
     match name {
-        "fi"  => return Some("fi".to_string()),
-        "ff"  => return Some("ff".to_string()),
-        "fl"  => return Some("fl".to_string()),
+        "fi" => return Some("fi".to_string()),
+        "ff" => return Some("ff".to_string()),
+        "fl" => return Some("fl".to_string()),
         "ffi" => return Some("ffi".to_string()),
         "ffl" => return Some("ffl".to_string()),
-        "ft"  => return Some("ft".to_string()),
-        "tt"  => return Some("tt".to_string()),
-        _     => {}
+        "ft" => return Some("ft".to_string()),
+        "tt" => return Some("tt".to_string()),
+        _ => {}
     }
 
     // Underscore-compound names: split on `_`, collect components.
@@ -474,13 +523,16 @@ fn glyph_name_to_string(name: &str) -> Option<String> {
         let mut s = String::new();
         for part in name.split('_') {
             match part {
-                "ff"  => s.push_str("ff"),
-                "fi"  => s.push_str("fi"),
-                "fl"  => s.push_str("fl"),
+                "ff" => s.push_str("ff"),
+                "fi" => s.push_str("fi"),
+                "fl" => s.push_str("fl"),
                 "ffi" => s.push_str("ffi"),
                 "ffl" => s.push_str("ffl"),
                 _ if part.len() == 1
-                    && part.chars().next().map_or(false, |c| c.is_ascii_alphabetic()) =>
+                    && part
+                        .chars()
+                        .next()
+                        .is_some_and(|c| c.is_ascii_alphabetic()) =>
                 {
                     s.push_str(part);
                 }
@@ -534,7 +586,10 @@ fn find_obj_id_before(pdf_bytes: &[u8], pos: usize) -> Option<u32> {
 
 fn extract_trailing_int(s: &str) -> Option<u32> {
     let s = s.trim_end();
-    let start = s.rfind(|c: char| !c.is_ascii_digit()).map(|i| i + 1).unwrap_or(0);
+    let start = s
+        .rfind(|c: char| !c.is_ascii_digit())
+        .map(|i| i + 1)
+        .unwrap_or(0);
     s[start..].parse().ok()
 }
 
@@ -543,11 +598,15 @@ fn extract_base_font(obj_text: &str) -> Option<String> {
     let marker = "/BaseFont /";
     let pos = obj_text.find(marker)?;
     let rest = &obj_text[pos + marker.len()..];
-    let end = rest.find(|c: char| c.is_whitespace() || c == '>' || c == '/').unwrap_or(rest.len());
+    let end = rest
+        .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+        .unwrap_or(rest.len());
     let name = &rest[..end];
-    if name.is_empty() { return None; }
+    if name.is_empty() {
+        return None;
+    }
     // Strip subset prefix (e.g. "ABCDEF+LinLibertineT" → "LinLibertineT")
-    Some(name.split('+').last().unwrap_or(name).to_string())
+    Some(name.split('+').next_back().unwrap_or(name).to_string())
 }
 
 fn extract_encoding_ref(obj_text: &str) -> Option<u32> {
@@ -605,7 +664,7 @@ fn pypdfium2_candidates() -> Vec<std::path::PathBuf> {
         prefixes.push(home.join("miniconda3"));
         prefixes.push(home.join("anaconda3"));
         prefixes.push(home.join("miniforge3"));
-        prefixes.push(home.join(".local"));         // pip install --user on Linux
+        prefixes.push(home.join(".local")); // pip install --user on Linux
     }
     prefixes.push("/usr/local".into());
     prefixes.push("/opt/homebrew".into());
@@ -617,7 +676,8 @@ fn pypdfium2_candidates() -> Vec<std::path::PathBuf> {
                 let name = entry.file_name();
                 let name = name.to_string_lossy();
                 if name.starts_with("python") {
-                    let candidate = entry.path()
+                    let candidate = entry
+                        .path()
                         .join("site-packages")
                         .join("pypdfium2_raw")
                         .join(libname);

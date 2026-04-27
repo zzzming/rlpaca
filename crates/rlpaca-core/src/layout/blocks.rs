@@ -94,21 +94,21 @@ fn lines_to_blocks(lines: Vec<Line>) -> Vec<Block> {
         return vec![];
     }
 
-    let mut blocks: Vec<Block>    = Vec::new();
-    let mut current: Vec<Line>    = vec![lines[0].clone()];
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut current: Vec<Line> = vec![lines[0].clone()];
 
     for line in lines.into_iter().skip(1) {
         let prev = current.last().unwrap();
 
         let prev_height = prev.bbox.height();
-        let gap         = line.bbox.y0 - prev.bbox.y1;
-        let threshold   = (prev_height * BLOCK_GAP_FACTOR).max(3.0);
+        let gap = line.bbox.y0 - prev.bbox.y1;
+        let threshold = (prev_height * BLOCK_GAP_FACTOR).max(3.0);
 
         let prev_fs = dominant_span_fs(prev);
         let curr_fs = dominant_span_fs(&line);
 
-        let large_gap  = gap > threshold;
-        let font_jump  = prev_fs > 0.0
+        let large_gap = gap > threshold;
+        let font_jump = prev_fs > 0.0
             && curr_fs > 0.0
             && (prev_fs - curr_fs).abs() / prev_fs.max(curr_fs) > FONT_CHANGE_THRESHOLD;
 
@@ -132,7 +132,9 @@ fn lines_to_blocks(lines: Vec<Line>) -> Vec<Block> {
 }
 
 fn finish_block(lines: Vec<Line>) -> Block {
-    let bbox = lines.iter().fold(lines[0].bbox.clone(), |acc, l| acc.union(&l.bbox));
+    let bbox = lines
+        .iter()
+        .fold(lines[0].bbox.clone(), |acc, l| acc.union(&l.bbox));
 
     // Join line texts, collapsing soft hyphens.
     // When a line ends with '-' and the next starts with a lowercase letter,
@@ -141,8 +143,7 @@ fn finish_block(lines: Vec<Line>) -> Block {
     let mut text = String::new();
     for lt in lines.iter().map(|l| l.text()) {
         if !text.is_empty() {
-            let soft = text.ends_with('-')
-                && lt.chars().next().map_or(false, |c| c.is_lowercase());
+            let soft = text.ends_with('-') && lt.chars().next().is_some_and(|c| c.is_lowercase());
             if soft {
                 text.pop(); // drop the '-'
             } else {
@@ -169,14 +170,16 @@ fn line_is_bold(line: &Line) -> bool {
     for span in &line.spans {
         let n = span.text.chars().filter(|c| !c.is_whitespace()).count();
         total_chars += n;
-        if span.is_bold { bold_chars += n; }
+        if span.is_bold {
+            bold_chars += n;
+        }
     }
     total_chars > 0 && bold_chars * 2 > total_chars
 }
 
 /// Returns the most common (dominant) font size used in the spans of a line.
 fn dominant_span_fs(line: &Line) -> f32 {
-    let mut best_fs    = 0.0_f32;
+    let mut best_fs = 0.0_f32;
     let mut best_chars = 0usize;
 
     // Count characters per font-size bucket (1-pt resolution).
@@ -192,7 +195,7 @@ fn dominant_span_fs(line: &Line) -> f32 {
     for (k, count) in buckets {
         if count > best_chars {
             best_chars = count;
-            best_fs    = k as f32;
+            best_fs = k as f32;
         }
     }
 

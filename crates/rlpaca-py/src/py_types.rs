@@ -21,11 +21,18 @@ pub struct PyBoundingBox {
 #[pymethods]
 impl PyBoundingBox {
     #[getter]
-    fn width(&self) -> f32 { self.x1 - self.x0 }
+    fn width(&self) -> f32 {
+        self.x1 - self.x0
+    }
     #[getter]
-    fn height(&self) -> f32 { self.y1 - self.y0 }
+    fn height(&self) -> f32 {
+        self.y1 - self.y0
+    }
     fn __repr__(&self) -> String {
-        format!("BoundingBox(x0={:.2}, y0={:.2}, x1={:.2}, y1={:.2})", self.x0, self.y0, self.x1, self.y1)
+        format!(
+            "BoundingBox(x0={:.2}, y0={:.2}, x1={:.2}, y1={:.2})",
+            self.x0, self.y0, self.x1, self.y1
+        )
     }
 }
 
@@ -69,7 +76,11 @@ pub struct PyLine {
 impl PyLine {
     #[getter]
     fn text(&self, py: Python<'_>) -> String {
-        self.spans.iter().map(|s| s.borrow(py).text.clone()).collect::<Vec<_>>().join("")
+        self.spans
+            .iter()
+            .map(|s| s.borrow(py).text.clone())
+            .collect::<Vec<_>>()
+            .join("")
     }
     fn __repr__(&self, py: Python<'_>) -> String {
         let t = self.text(py);
@@ -127,10 +138,18 @@ pub struct PyPage {
 impl PyPage {
     #[getter]
     fn text(&self, py: Python<'_>) -> String {
-        self.blocks.iter().map(|b| b.borrow(py).text.clone()).collect::<Vec<_>>().join("\n\n")
+        self.blocks
+            .iter()
+            .map(|b| b.borrow(py).text.clone())
+            .collect::<Vec<_>>()
+            .join("\n\n")
     }
     fn __repr__(&self) -> String {
-        format!("Page(page_number={}, blocks={})", self.page_number, self.blocks.len())
+        format!(
+            "Page(page_number={}, blocks={})",
+            self.page_number,
+            self.blocks.len()
+        )
     }
 }
 
@@ -178,12 +197,17 @@ impl PyDocument {
     fn to_json(&self, py: Python<'_>) -> PyResult<String> {
         let mut cache = self.core_cache.lock().unwrap();
         let doc = cache.get_or_insert_with(|| self.to_core_document(py));
-        rlpaca_core::output::to_json(doc)
-            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))
+        match rlpaca_core::output::to_json(doc) {
+            Ok(s) => Ok(s),
+            Err(e) => Err(pyo3::exceptions::PyRuntimeError::new_err(e.to_string())),
+        }
     }
 
     fn __repr__(&self) -> String {
-        format!("Document(page_count={}, title={:?})", self.page_count, self.title)
+        format!(
+            "Document(page_count={}, title={:?})",
+            self.page_count, self.title
+        )
     }
 }
 
@@ -193,43 +217,79 @@ impl PyDocument {
     fn to_core_document(&self, py: Python<'_>) -> rlpaca_core::types::Document {
         use rlpaca_core::types::{Block, Document, Line, Page, Span};
 
-        let pages = self.pages.iter().map(|py_page| {
-            let p = py_page.borrow(py);
-            let blocks = p.blocks.iter().map(|py_block| {
-                let b = py_block.borrow(py);
-                let block_bbox = {
-                    let bb = b.bbox.borrow(py);
-                    mk_bbox(&bb)
-                };
-                let block_type = parse_block_type(&b.block_type);
-                let ro = b.reading_order;
-                let lines = b.lines.iter().map(|py_line| {
-                    let l = py_line.borrow(py);
-                    let line_bbox = {
-                        let bb = l.bbox.borrow(py);
-                        mk_bbox(&bb)
-                    };
-                    let spans = l.spans.iter().map(|py_span| {
-                        let s = py_span.borrow(py);
-                        let span_bbox = {
-                            let bb = s.bbox.borrow(py);
+        let pages = self
+            .pages
+            .iter()
+            .map(|py_page| {
+                let p = py_page.borrow(py);
+                let blocks = p
+                    .blocks
+                    .iter()
+                    .map(|py_block| {
+                        let b = py_block.borrow(py);
+                        let block_bbox = {
+                            let bb = b.bbox.borrow(py);
                             mk_bbox(&bb)
                         };
-                        Span { text: s.text.clone(), bbox: span_bbox, font_size: s.font_size, is_bold: s.is_bold }
-                    }).collect::<Vec<_>>();
-                    Line { spans, bbox: line_bbox }
-                }).collect::<Vec<_>>();
-                let text = b.text.clone();
-                Block { text, lines, bbox: block_bbox, block_type, reading_order: ro, table: b.table_cells.clone() }
-            }).collect::<Vec<_>>();
-            Page { page_number: p.page_number, width: p.width, height: p.height, blocks }
-        }).collect::<Vec<_>>();
+                        let block_type = parse_block_type(&b.block_type);
+                        let ro = b.reading_order;
+                        let lines = b
+                            .lines
+                            .iter()
+                            .map(|py_line| {
+                                let l = py_line.borrow(py);
+                                let line_bbox = {
+                                    let bb = l.bbox.borrow(py);
+                                    mk_bbox(&bb)
+                                };
+                                let spans = l
+                                    .spans
+                                    .iter()
+                                    .map(|py_span| {
+                                        let s = py_span.borrow(py);
+                                        let span_bbox = {
+                                            let bb = s.bbox.borrow(py);
+                                            mk_bbox(&bb)
+                                        };
+                                        Span {
+                                            text: s.text.clone(),
+                                            bbox: span_bbox,
+                                            font_size: s.font_size,
+                                            is_bold: s.is_bold,
+                                        }
+                                    })
+                                    .collect::<Vec<_>>();
+                                Line {
+                                    spans,
+                                    bbox: line_bbox,
+                                }
+                            })
+                            .collect::<Vec<_>>();
+                        let text = b.text.clone();
+                        Block {
+                            text,
+                            lines,
+                            bbox: block_bbox,
+                            block_type,
+                            reading_order: ro,
+                            table: b.table_cells.clone(),
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                Page {
+                    page_number: p.page_number,
+                    width: p.width,
+                    height: p.height,
+                    blocks,
+                }
+            })
+            .collect::<Vec<_>>();
 
         Document {
             page_count: self.page_count,
             pages,
-            title:   self.title.clone(),
-            author:  self.author.clone(),
+            title: self.title.clone(),
+            author: self.author.clone(),
             subject: self.subject.clone(),
             creator: self.creator.clone(),
         }
@@ -241,7 +301,12 @@ impl PyDocument {
 // ---------------------------------------------------------------------------
 
 fn mk_bbox(bb: &PyBoundingBox) -> rlpaca_core::types::Bbox {
-    rlpaca_core::types::Bbox { x0: bb.x0, y0: bb.y0, x1: bb.x1, y1: bb.y1 }
+    rlpaca_core::types::Bbox {
+        x0: bb.x0,
+        y0: bb.y0,
+        x1: bb.x1,
+        y1: bb.y1,
+    }
 }
 
 pub fn parse_block_type(s: &str) -> rlpaca_core::types::BlockType {
@@ -254,9 +319,9 @@ pub fn parse_block_type(s: &str) -> rlpaca_core::types::BlockType {
         "heading_5" => BlockType::Heading { level: 5 },
         "heading_6" => BlockType::Heading { level: 6 },
         "list_item" => BlockType::ListItem,
-        "caption"   => BlockType::Caption,
+        "caption" => BlockType::Caption,
         "page_band" => BlockType::PageBand,
-        "table"     => BlockType::Table,
-        _           => BlockType::Paragraph,
+        "table" => BlockType::Table,
+        _ => BlockType::Paragraph,
     }
 }

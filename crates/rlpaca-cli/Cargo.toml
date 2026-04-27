@@ -1,0 +1,17 @@
+[package]
+name         = "rlpaca"
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+description  = "High-performance PDF parser — command-line interface"
+
+[[bin]]
+name = "rlpaca"
+path = "src/main.rs"
+
+[dependencies]
+rlpaca-core  = { path = "../rlpaca-core" }
+clap         = { workspace = true }
+env_logger   = "0.11"
+log          = { workspace = true }

@@ -8,20 +8,10 @@ Extracts text, structure, and layout from native-text PDFs and outputs clean Mar
 
 ## Why rlpaca?
 
-| | rlpaca | docling | unstructured |
-|---|---|---|---|
-| **Core language** | Rust | Python | Python |
-| **PDF backend** | Google PDFium (same as Chrome) | PyMuPDF / PDFium | pdfminer / pdfplumber / PyMuPDF |
-| **Parallel page processing** | Yes — rayon (all cores) | No | No |
-| **Python GIL** | Bypassed entirely | Held during parsing | Held during parsing |
-| **Native text PDF** | ✅ | ✅ | ✅ |
-| **Scanned PDF (OCR)** | Roadmap | ✅ | ✅ |
-| **Zero Python runtime deps** | ✅ | ❌ | ❌ |
-| **Output formats** | Text, Markdown, JSON | Markdown, JSON, HTML | Many |
-
-Benchmark numbers will be published once the benchmark suite is complete. The design goal is **≥5× faster** than docling on native-text PDFs on multi-core hardware.
-
----
+It's fast and written in Rust and based on PDFium.
+It's also a lot smaller and simpler than most Python-based PDF parsers.
+It processes pages in parallel using rayon.
+Output is available in Markdown or JSON.
 
 ## Output
 

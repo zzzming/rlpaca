@@ -1,23 +1,27 @@
-mod py_types;
-mod py_convert;
+// PyO3's #[pyfunction] macro generates implicit Into<PyErr> conversions that
+// clippy incorrectly flags as useless_conversion. This is a known false positive.
+#![allow(clippy::useless_conversion)]
 
-use pyo3::prelude::*;
+mod py_convert;
+mod py_types;
+
 use py_types::*;
+use pyo3::prelude::*;
 
 #[pyfunction]
 #[pyo3(signature = (path, password=None))]
 fn parse_pdf(py: Python<'_>, path: &str, password: Option<&str>) -> PyResult<PyDocument> {
-    let doc = rlpaca_core::parse_file(path, password)
-        .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
-    py_convert::document_to_py(py, doc)
+    rlpaca_core::parse_file(path, password)
+        .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))
+        .and_then(|doc| py_convert::document_to_py(py, doc))
 }
 
 #[pyfunction]
 #[pyo3(signature = (data, password=None))]
 fn parse_pdf_bytes(py: Python<'_>, data: &[u8], password: Option<&str>) -> PyResult<PyDocument> {
-    let doc = rlpaca_core::parse_bytes(data, password)
-        .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
-    py_convert::document_to_py(py, doc)
+    rlpaca_core::parse_bytes(data, password)
+        .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))
+        .and_then(|doc| py_convert::document_to_py(py, doc))
 }
 
 #[pymodule]

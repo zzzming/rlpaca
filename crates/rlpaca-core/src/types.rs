@@ -1,5 +1,5 @@
-use serde::ser::Serializer;
 use serde::de::{self, Deserializer, Visitor};
+use serde::ser::Serializer;
 
 /// All coordinates use **top-left origin, points (1/72 inch)**.
 /// x increases right, y increases downward.
@@ -52,9 +52,13 @@ pub struct RawLine {
 
 impl RawLine {
     #[inline]
-    pub fn is_horizontal(&self) -> bool { (self.y1 - self.y0).abs() < 1.5 }
+    pub fn is_horizontal(&self) -> bool {
+        (self.y1 - self.y0).abs() < 1.5
+    }
     #[inline]
-    pub fn is_vertical(&self) -> bool   { (self.x1 - self.x0).abs() < 1.5 }
+    pub fn is_vertical(&self) -> bool {
+        (self.x1 - self.x0).abs() < 1.5
+    }
     #[inline]
     pub fn length(&self) -> f32 {
         let dx = self.x1 - self.x0;
@@ -114,7 +118,9 @@ impl Bbox {
 #[derive(Clone, Debug, PartialEq)]
 pub enum BlockType {
     Paragraph,
-    Heading { level: u8 },
+    Heading {
+        level: u8,
+    },
     ListItem,
     Caption,
     /// Full-width band likely to be a running header or footer.
@@ -136,9 +142,9 @@ impl BlockType {
             BlockType::Heading { level: 6 } => "heading_6",
             BlockType::Heading { .. } => "heading",
             BlockType::ListItem => "list_item",
-            BlockType::Caption  => "caption",
+            BlockType::Caption => "caption",
             BlockType::PageBand => "page_band",
-            BlockType::Table    => "table",
+            BlockType::Table => "table",
         }
     }
 }
@@ -166,10 +172,10 @@ impl<'de> Deserialize<'de> for BlockType {
                     "heading_5" => BlockType::Heading { level: 5 },
                     "heading_6" => BlockType::Heading { level: 6 },
                     "list_item" => BlockType::ListItem,
-                    "caption"   => BlockType::Caption,
+                    "caption" => BlockType::Caption,
                     "page_band" => BlockType::PageBand,
-                    "table"     => BlockType::Table,
-                    _           => BlockType::Paragraph,
+                    "table" => BlockType::Table,
+                    _ => BlockType::Paragraph,
                 })
             }
         }
@@ -195,7 +201,11 @@ pub struct Line {
 
 impl Line {
     pub fn text(&self) -> String {
-        self.spans.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join("")
+        self.spans
+            .iter()
+            .map(|s| s.text.as_str())
+            .collect::<Vec<_>>()
+            .join("")
     }
 }
 
@@ -217,7 +227,12 @@ pub struct Block {
 impl Block {
     /// Recompute `text` from `lines` (call after mutating lines).
     pub fn recompute_text(&mut self) {
-        self.text = self.lines.iter().map(|l| l.text()).collect::<Vec<_>>().join("\n");
+        self.text = self
+            .lines
+            .iter()
+            .map(|l| l.text())
+            .collect::<Vec<_>>()
+            .join("\n");
     }
 }
 
